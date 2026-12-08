@@ -4,7 +4,7 @@
 - File          : core/wellness_module.py
 - Class(es)     : WellnessModuleAbstract
 - Module        : Shared core
-- Implemented by: <Student Name> (<Matric Number>)
+- Implemented by: Priscilia Lim Jyi Rou (112064)
 - Tested by     : <Tester Name> (<Matric Number>)
 - AI usage      : <AI Tool / Prompt ID, e.g., Gemini / AI-01>.
 -                 Modified: <leave for the student to fill in>
