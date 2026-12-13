@@ -11,10 +11,10 @@ No login is implemented, so there are no usernames/passwords.
 ## Members and modules
 | Member | Matric | Module |
 |---|---|---|
+| Muhammad Izzad Firdauz Wan Azhal Bin Abdullah | 111129 | FoodModule (Fuel & Nourish) |
 | Priscilia Lim Jyi Rou | 112064 | SleepModule (Rest & Reset) |
-| [Name] | [Matric] | FoodModule (Fuel & Nourish) |
-| [Name] | [Matric] | MovementModule (Rise & Active) |
-| [Name] | [Matric] | ConnectionModule (Bond & Connect) |
+| Nik Nur Erlin Binti Mohammad Farhan | 105393 | MovementModule (Rise & Active) |
+| Nur Amirah Izzati Binti Amir Hamzah | 102822 | ConnectionModule (Bond & Connect) |
 
 ## Structure
 - `wellness_module.py` - abstract base class `WellnessModule`
