@@ -5,6 +5,10 @@
 # Module 2: Rest & Reset (The Sleep Module)
 # Project: YouthVital - The Holistic Youth Health & Balanced Lifestyle Optimizer
 # Course: TMN2223 Object Oriented Software Development
+
+# AI usage:
+#   Tool: Antigravity
+#   Full log: ai_usage_log.md
 # *************************************************************************
 
 from datetime import date as dt_date, datetime, time as dt_time, timedelta
