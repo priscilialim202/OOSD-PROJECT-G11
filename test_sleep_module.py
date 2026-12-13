@@ -1,6 +1,14 @@
 # *************************************************************************
-# Unit Tests for Module 2: Rest & Reset (SleepModule)
-# Covers TC-01 through TC-04 plus OOP, JSON persistence, and edge cases.
+# Class SleepModule
+# Implemented by Priscilia Lim Jyi Rou (112064)
+# Tested by Muhammad Izzad Firdauz Wan Azhal Bin Abdullah (111129)
+# Module 2: Rest & Reset (The Sleep Module)
+# Project: YouthVital - The Holistic Youth Health & Balanced Lifestyle Optimizer
+# Course: TMN2223 Object Oriented Software Development
+
+# AI usage:
+#   Tool: Antigravity
+#   Full log: ai_usage_log.md
 # *************************************************************************
 
 from datetime import time as dt_time
