@@ -1,0 +1,8 @@
+{
+  "user_id": "student_01",
+  "date": "",
+  "food": { "nourishment_score": 0, "water_ml": 0, "high_sugar_alert": false },
+  "sleep": { "sleep_quality": 0, "hours_slept": 0.0, "sleep_debt": 0.0, "sleep_score": 0 },
+  "movement": { "active_minutes": 0, "vitality_points": 0, "movement_score": 0 },
+  "connection": { "social_score": 0, "mood": "Normal" }
+}
