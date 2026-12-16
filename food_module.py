@@ -41,7 +41,7 @@ class FoodModule(WellnessModuleAbstract):
     def __init__(
         self,
         user_id: str = "student_01",
-        db_path: str = "data/vital_data.json",
+        db_path: str = "vital_data.json",
     ) -> None:
         super().__init__(
             module_name="Fuel & Nourish",
@@ -203,7 +203,7 @@ class FoodModule(WellnessModuleAbstract):
         return self.__crash_alerts
 
     def _sync_to_json(self) -> None:
-        """FR-1.4: Persist food metrics to shared data/vital_data.json."""
+        """FR-1.4: Persist food metrics to shared vital_data.json."""
         data = self.load_data()
         data["food"] = {
             "nourishment_score": self.__nourishment_score,
