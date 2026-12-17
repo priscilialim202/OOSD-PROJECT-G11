@@ -1,34 +1,24 @@
 """
 /**************************
 - YouthVital – The Holistic Youth Health & Balanced Lifestyle Optimizer
-- File          : Modules/FoodModule/food_module.py
+- File          : food_module.py
 - Class(es)     : FoodModule
 - Module        : Module 1 - Fuel & Nourish
-- Implemented by: Muhammad Izzad Firdauz Wan Azhal Bin Abdullah (<111129>)
-- Tested by     : <Tester Name> (<Matric Number>)
+- Implemented by: Muhammad Izzad Firdauz Wan Azhal Bin Abdullah (111129)
+- Tested by     : Nur Amirah Izzati Binti Amir Hamzah (102822)
 - AI usage      : Gemini / AI-01
--                 Modified: Adapted to inherit from WellnessModuleAbstract in Core/initial.py
+-                 Modified: Adapted to inherit from WellnessModule in wellness_module.py
  **************************/
 """
 
 from datetime import datetime, timedelta
 from functools import singledispatchmethod
-from pathlib import Path
-import sys
 from typing import Any, Dict, List, Optional
 
-# Ensure project root is in sys.path so `Core.initial` imports cleanly when run standalone
-ROOT_DIR = Path(__file__).resolve().parents[2] if len(Path(__file__).resolve().parents) >= 3 else Path.cwd()
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
-
-try:
-    from Core.initial import WellnessModuleAbstract
-except ImportError:
-    from core.initial import WellnessModuleAbstract
+from wellness_module import WellnessModule
 
 
-class FoodModule(WellnessModuleAbstract):
+class FoodModule(WellnessModule):
     """Module 1: Fuel & Nourish - Dietary logging, meal recommender & crash predictor."""
 
     TIER_WEIGHTS: Dict[str, int] = {
@@ -47,8 +37,8 @@ class FoodModule(WellnessModuleAbstract):
             module_name="Fuel & Nourish",
             user_id=user_id,
             db_path=db_path,
-            daily_score=50.0,
         )
+        self._daily_score: float = 50.0
         self.__meal_logs: List[Dict[str, Any]] = []
         self.__water_intake_ml: int = 0
         self.__nourishment_score: float = 50.0
@@ -174,12 +164,13 @@ class FoodModule(WellnessModuleAbstract):
 
     # --- Polymorphism: Method Overriding ---
     def calculate_score(self) -> float:
-        """FR-1.1: Calculate Nourishment Score (0-100) and sync with base daily_score."""
+        """FR-1.1: Calculate Nourishment Score (0-100) and sync with base _daily_score."""
         base_score = 50.0
         meal_delta = sum(self.TIER_WEIGHTS[m["tier"]] for m in self.__meal_logs)
         water_bonus = min(15.0, (self.__water_intake_ml / 2000.0) * 15.0)
-        self.daily_score = base_score + meal_delta + water_bonus
-        self.__nourishment_score = self.daily_score
+        raw_score = base_score + meal_delta + water_bonus
+        self._daily_score = round(max(0.0, min(100.0, raw_score)), 2)
+        self.__nourishment_score = self._daily_score
         return self.__nourishment_score
 
     def recommend_meal(self, prep_time: str) -> List[str]:
@@ -204,14 +195,15 @@ class FoodModule(WellnessModuleAbstract):
 
     def _sync_to_json(self) -> None:
         """FR-1.4: Persist food metrics to shared vital_data.json."""
-        data = self.load_data()
-        data["food"] = {
-            "nourishment_score": self.__nourishment_score,
-            "water_ml": self.__water_intake_ml,
-            "high_sugar_alert": len(self.__crash_alerts) > 0,
-            "meal_logs": self.__meal_logs,
-        }
-        self.save_data(data)
+        self.update_section(
+            "food",
+            {
+                "nourishment_score": self.__nourishment_score,
+                "water_ml": self.__water_intake_ml,
+                "high_sugar_alert": len(self.__crash_alerts) > 0,
+                "meal_logs": self.__meal_logs,
+            },
+        )
 
     def display_menu(self) -> None:
         """Interactive CLI menu for Module 1."""
