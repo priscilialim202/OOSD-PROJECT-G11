@@ -1,14 +1,11 @@
 # *************************************************************************
-# Class SleepModule
+# Unit Tests for SleepModule
 # Implemented by Priscilia Lim Jyi Rou (112064)
 # Tested by Muhammad Izzad Firdauz Wan Azhal Bin Abdullah (111129)
 # Module 2: Rest & Reset (The Sleep Module)
 # Project: YouthVital - The Holistic Youth Health & Balanced Lifestyle Optimizer
 # Course: TMN2223 Object Oriented Software Development
-
-# AI usage:
-#   Tool: Antigravity
-#   Full log: ai_usage_log.md
+# AI usage: Antigravity / Gemini — Full log: ai_usage_log.md
 # *************************************************************************
 
 from datetime import time as dt_time
@@ -17,9 +14,23 @@ import os
 import tempfile
 import unittest
 
-from main import YouthVitalDashboard
+from main import vitality_score
 from sleep_module import SleepModule
 from wellness_module import WellnessModule
+
+
+class _DummyModule(WellnessModule):
+    """Minimal WellnessModule subclass for testing vitality_score() aggregation."""
+
+    def __init__(self, name: str, score: float) -> None:
+        super().__init__(module_name=name)
+        self._daily_score = score
+
+    def calculate_score(self) -> float:
+        return self._daily_score
+
+    def display_menu(self) -> None:
+        pass
 
 
 class TestSleepModule(unittest.TestCase):
@@ -60,10 +71,9 @@ class TestSleepModule(unittest.TestCase):
 
         with open(self.json_path, "r", encoding="utf-8") as file:
             saved = json.load(file)
-        self.assertEqual(saved["sleep_quality"], 3)
-        self.assertEqual(saved["hours_slept"], 5.5)
         self.assertEqual(saved["sleep"]["sleep_quality"], 3)
         self.assertEqual(saved["sleep"]["hours_slept"], 5.5)
+        self.assertEqual(saved["sleep"]["sleep_debt"], 2.5)
 
     def test_tc03_generate_wind_down_outputs_5_min_offline_prompt(self) -> None:
         """TC-03: Trigger Wind-Down Coach -> Outputs a 5-minute offline activity prompt."""
@@ -90,8 +100,8 @@ class TestSleepModule(unittest.TestCase):
 
         with open(self.json_path, "r", encoding="utf-8") as file:
             saved = json.load(file)
-        self.assertEqual(saved["sleep"]["cumulative_sleep_debt"], 3.0)
-        self.assertEqual(saved["hours_slept"], 7.0)
+        self.assertEqual(saved["sleep"]["sleep_debt"], 3.0)
+        self.assertEqual(saved["sleep"]["hours_slept"], 7.0)
 
     # --- Additional OOP, Functionality & Integration Tests ---
     def test_modify_sleep_record_recalculates_debt_and_score(self) -> None:
@@ -100,7 +110,7 @@ class TestSleepModule(unittest.TestCase):
         self.assertIsNotNone(updated)
         self.assertEqual(updated["daily_debt"], 0.0)
         self.assertEqual(self.sleep.get_cumulative_sleep_debt(), 0.0)
-        self.assertEqual(self.sleep.get_score(), 100.0)
+        self.assertEqual(self.sleep.daily_score, 100.0)
 
     def test_seven_day_window_for_cumulative_debt(self) -> None:
         # Log 8 days: first day has 4.0 debt, next 7 days each have 1.0 debt
@@ -134,20 +144,30 @@ class TestSleepModule(unittest.TestCase):
         self.assertEqual(len(self.sleep.get_sleep_logs()), 1)
 
     def test_preserves_other_modules_data_and_dashboard_vitality_score(self) -> None:
+        initial = {
+            "food": {"nourishment_score": 80.0},
+            "movement": {"movement_score": 60.0},
+            "connection": {"social_score": 100.0},
+        }
         with open(self.json_path, "w", encoding="utf-8") as file:
-            json.dump({"food_score": 80.0, "movement_score": 60.0, "connections_score": 100.0}, file)
+            json.dump(initial, file)
 
         sleep = SleepModule(data_file=self.json_path)
         sleep.log_sleep_session(hours_slept=8.0, sleep_quality=5, target_hours=8.0)  # sleep_score = 100.0
 
         with open(self.json_path, "r", encoding="utf-8") as file:
             merged = json.load(file)
-        self.assertEqual(merged["food_score"], 80.0)
-        self.assertEqual(merged["sleep_quality"], 5)
+        self.assertEqual(merged["food"]["nourishment_score"], 80.0)
+        self.assertEqual(merged["sleep"]["sleep_quality"], 5)
 
-        dashboard = YouthVitalDashboard(data_file=self.json_path)
+        modules = {
+            "1": _DummyModule("Fuel & Nourish", 80.0),
+            "2": sleep,
+            "3": _DummyModule("Rise & Active", 60.0),
+            "4": _DummyModule("Bond & Connect", 100.0),
+        }
         # (80 * 0.25) + (100 * 0.25) + (60 * 0.25) + (100 * 0.25) = 85.0
-        self.assertEqual(dashboard.calculate_vitality_score(), 85.0)
+        self.assertEqual(vitality_score(modules), 85.0)
 
     def test_invalid_inputs_raise_appropriate_errors(self) -> None:
         with self.assertRaises(ValueError):
