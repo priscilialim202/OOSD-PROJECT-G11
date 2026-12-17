@@ -1,8 +1,7 @@
-# AI Usage Log - SleepModule (Priscilia Lim Jyi Rou, 112064)
+# AI Usage Log - MovementModule (Nik Nur Erlin Binti Mohammad Farhan, 105393)
 
 | # | Prompt used | Output used / modified | Justification and evidence |
 |---|---|---|---|
-| 1 | [paste your exact prompt] | [what you kept] / [what you changed] | [why; e.g. test TC-02 passed after change] |
-| 2 | | | |
-
-Tip: copy the same rows onto the report cover page and into the report's AI sections.
+| 1 | *"Provide a guide for designing MovementModule inheriting from WellnessModule with desk-break generator, energy-adaptive workouts, and Vitality Points tracking."* | **Used:** Class blueprint covering private attributes (`__daily_steps`, `__active_minutes`, `__break_compliance`, `__vitality_points`), `generate_break()`, `recommend_workout()`, and `record_movement()`. **Modified:** Adapted cross-module reads from `vital_data.json` (`sleep.sleep_quality`, `food.nourishment_score`) and saved exclusively via `self.update_section("movement", ...)`. | Satisfies SRS functional requirements (`FR-3.1`–`FR-3.4`) while preserving other modules' data in `vital_data.json`. |
+| 2 | *"Audit movement_module.py against root wellness_module.py and project rubric, and fix any issues."* | **Used:** Cleaned header comment (`WellnessModule` reference and tester attribution), added high-intensity workout tier in `recommend_workout()`, rounded `calculate_score()` to 2 decimal places, and added `delete_movement_record()` (Menu 5). **Modified:** Verified menu routing and validation checks for negative inputs and zero planned breaks. | Ensures full CRUD rubric coverage, clean score formatting on the dashboard, and accurate cross-module workout tiers. |
+| 3 | *"Write test cases and AI usage log for MovementModule with Priscilia Lim Jyi Rou (112064) as peer tester."* | **Used:** Standardized `test_cases.md` table (`TC-M01`–`TC-M05`) aligned with CLI menu options `1–5`. **Modified:** Assigned peer tester Priscilia Lim Jyi Rou (112064) and aligned expected/actual results with the updated `movement_module.py` outputs. | Standardizes documentation for cross-member peer verification required by the TMN2223 rubric. |
