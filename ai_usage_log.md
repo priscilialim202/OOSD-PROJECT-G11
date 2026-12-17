@@ -2,7 +2,8 @@
 
 | # | Prompt used | Output used / modified | Justification and evidence |
 |---|---|---|---|
-| 1 | [paste your exact prompt] | [what you kept] / [what you changed] | [why; e.g. test TC-02 passed after change] |
-| 2 | | | |
+| 1 | *"help me with this, provide guide for each module"* | **Kept:** Overall OOP architecture guide (abstract `WellnessModule` base class, shared JSON schema, and suggested test cases `TC-01` to `TC-04`). **Modified:** Adapted `SleepModule` class attributes, methods, and CLI menu numbers to fit TMN2223 Group 11 requirements. | Established a clear implementation plan for `sleep_module.py` before coding and aligned all four modules around a shared `vital_data.json` structure. |
+| 2 | *"ok , edit the mistake only and regenerate the code in full and write it to me again"* | **Kept:** Fixed `sleep_module.py` to call `load_data()`, `update_section("sleep", ...)`, `self._daily_score`, and `self.module_name` from root `wellness_module.py`, and replaced `YouthVitalDashboard` in `test_sleep_module.py` with `vitality_score`. **Modified:** Added the mandatory author/tester attribution header, aligned JSON key from `cumulative_sleep_debt` to `sleep_debt`, and corrected menu numbers in `test_cases.md`. | Resolved breaking interface mismatches between `sleep_module.py`, `wellness_module.py`, `main.py`, and `vital_data.json` so the module and unit tests run cleanly before merging `Module-2` into `main`. |
+| 3 | *"for the tested by and actual result, help me generate too"* | **Kept:** Drafted structured `Actual Result`, `Pass/Fail`, and `Comments` entries matching `sleep_module.py` CLI prompts and outputs. **Modified:** Assigned peer tester `Muhammad Izzad (111129)` and reviewed against actual program/test execution before final sign-off. | Standardized the `test_cases.md` table format (`TC-01` to `TC-05`) to match the project rubric. |
 
 Tip: copy the same rows onto the report cover page and into the report's AI sections.
