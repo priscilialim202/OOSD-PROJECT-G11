@@ -3,12 +3,8 @@
 # Implemented by Priscilia Lim Jyi Rou (112064)
 # Tested by Muhammad Izzad Firdauz Wan Azhal Bin Abdullah (111129)
 # Module 2: Rest & Reset (The Sleep Module)
-# Project: YouthVital - The Holistic Youth Health & Balanced Lifestyle Optimizer
-# Course: TMN2223 Object Oriented Software Development
-
-# AI usage:
-#   Tool: Antigravity
-#   Full log: ai_usage_log.md
+# Project: YouthVital - TMN2223 Group 11
+# AI usage: Antigravity / Gemini — Full log: ai_usage_log.md
 # *************************************************************************
 
 from datetime import date as dt_date, datetime, time as dt_time, timedelta
@@ -85,7 +81,7 @@ class SleepModule(WellnessModule):
         target_hours: float = 8.0,
         data_file: str = "vital_data.json",
     ) -> None:
-        super().__init__(module_name="Rest & Reset (SleepModule)", db_path=data_file)
+        super().__init__(module_name="Rest & Reset", db_path=data_file)
         self.__target_bedtime: str = self._parse_time(target_bedtime).strftime("%H:%M")
         self.__screen_buffer_mins: int = self._validate_buffer(screen_buffer_mins)
         self.__target_hours: float = self._validate_positive_hours(target_hours, "Target hours")
@@ -156,7 +152,7 @@ class SleepModule(WellnessModule):
 
     def _load_from_json(self) -> None:
         """Restore saved sleep state from vital_data.json if present."""
-        data = self.load_vital_data()
+        data = self.load_data()
         sleep_section = data.get("sleep")
         if not isinstance(sleep_section, dict):
             return
@@ -193,32 +189,26 @@ class SleepModule(WellnessModule):
         self.calculate_score()
 
     def _sync_to_json(self) -> None:
-        """Write sleep state, sleep_quality, and hours_slept to vital_data.json (FR-2.4)."""
-        data = self.load_vital_data()
+        """Write sleep metrics to vital_data.json without overwriting other modules."""
         latest_log = self.__sleep_logs[-1] if self.__sleep_logs else None
+        latest_quality = latest_log["sleep_quality"] if latest_log else 0
+        latest_hours = latest_log["hours_slept"] if latest_log else 0.0
 
-        latest_quality = latest_log["sleep_quality"] if latest_log else None
-        latest_hours = latest_log["hours_slept"] if latest_log else None
-        current_score = self.get_score()
-
-        # Top-level collaborative keys for Modules 3 & 4 and Dashboard integration
-        data["sleep_quality"] = latest_quality
-        data["hours_slept"] = latest_hours
-        data["sleep_score"] = current_score
-
-        data["sleep"] = {
-            "target_bedtime": self.__target_bedtime,
-            "screen_buffer_mins": self.__screen_buffer_mins,
-            "curfew_start": self.__curfew_time,
-            "screen_free_compliant": self.__screen_free_compliant,
-            "target_hours": self.__target_hours,
-            "cumulative_sleep_debt": self.__cumulative_sleep_debt,
-            "sleep_score": current_score,
-            "sleep_quality": latest_quality,
-            "hours_slept": latest_hours,
-            "sleep_logs": list(self.__sleep_logs),
-        }
-        self.save_vital_data(data)
+        self.update_section(
+            "sleep",
+            {
+                "target_bedtime": self.__target_bedtime,
+                "screen_buffer_mins": self.__screen_buffer_mins,
+                "curfew_start": self.__curfew_time,
+                "screen_free_compliant": self.__screen_free_compliant,
+                "target_hours": self.__target_hours,
+                "sleep_debt": self.__cumulative_sleep_debt,
+                "sleep_score": self._daily_score,
+                "sleep_quality": latest_quality,
+                "hours_slept": latest_hours,
+                "sleep_logs": list(self.__sleep_logs),
+            },
+        )
 
     # --- Encapsulation: Public Getters & Setters ---
     def get_target_bedtime(self) -> str:
@@ -351,7 +341,7 @@ class SleepModule(WellnessModule):
         """
         if sleep_quality is None and hours_slept is None:
             if not self.__sleep_logs:
-                self._set_score(0.0)
+                self._daily_score = 0.0
                 return 0.0
             latest = self.__sleep_logs[-1]
             quality_val = int(latest["sleep_quality"])
@@ -371,8 +361,8 @@ class SleepModule(WellnessModule):
         quality_component = (quality_val / 5.0) * 50.0
         duration_component = min(1.0, hours_val / target_val) * 50.0
         score = round(quality_component + duration_component, 2)
-        self._set_score(score)
-        return self.get_score()
+        self._daily_score = score
+        return self._daily_score
 
     def generate_wind_down(self, category: Optional[str] = None) -> dict[str, Any]:
         """
@@ -459,7 +449,7 @@ class SleepModule(WellnessModule):
 
     # --- Polymorphism (Overriding Base Abstract Methods) ---
     def get_summary(self) -> str:
-        """Overrides WellnessModule.get_summary() with SleepModule metrics."""
+        """Return formatted SleepModule summary metrics."""
         compliance_text = (
             "Compliant"
             if self.__screen_free_compliant is True
@@ -474,12 +464,12 @@ class SleepModule(WellnessModule):
             else "No sleep logs yet"
         )
         return (
-            f"--- {self.get_module_name()} ---\n"
+            f"--- {self.module_name} ---\n"
             f"Target Bedtime       : {self.__target_bedtime} (Buffer: {self.__screen_buffer_mins} mins)\n"
             f"Digital Curfew Start : {self.__curfew_time} | Check-In: {compliance_text}\n"
             f"Latest Sleep Entry   : {latest_text}\n"
             f"7-Day Sleep Debt     : {self.__cumulative_sleep_debt} hrs\n"
-            f"Sleep Score (0-100)  : {self.get_score()}"
+            f"Sleep Score (0-100)  : {self._daily_score}"
         )
 
     def display_menu(self) -> None:
@@ -540,7 +530,7 @@ class SleepModule(WellnessModule):
                     print(
                         f"\n[Logged] {entry['hours_slept']} hrs | Quality: {entry['sleep_quality']}/5 | "
                         f"Daily Debt: {entry['daily_debt']} hrs | 7-Day Debt: {self.__cumulative_sleep_debt} hrs | "
-                        f"Score: {self.get_score()}/100"
+                        f"Score: {self._daily_score}/100"
                     )
 
                 elif choice == "3":
@@ -559,7 +549,7 @@ class SleepModule(WellnessModule):
                         removed = self.delete_sleep_record(idx)
                         print(
                             f"\n[Deleted] Removed record ({removed['date']}, {removed['hours_slept']} hrs). "
-                            f"New 7-Day Debt: {self.__cumulative_sleep_debt} hrs | Score: {self.get_score()}/100"
+                            f"New 7-Day Debt: {self.__cumulative_sleep_debt} hrs | Score: {self._daily_score}/100"
                         )
                     elif action == "modify":
                         hrs_raw = input("New hours slept (Enter to keep): ").strip()
@@ -572,7 +562,7 @@ class SleepModule(WellnessModule):
                         )
                         print(
                             f"\n[Updated] {updated['hours_slept']} hrs | Quality: {updated['sleep_quality']}/5 | "
-                            f"7-Day Debt: {self.__cumulative_sleep_debt} hrs | Score: {self.get_score()}/100"
+                            f"7-Day Debt: {self.__cumulative_sleep_debt} hrs | Score: {self._daily_score}/100"
                         )
                     else:
                         print("\nInvalid action. Enter 'modify' or 'delete'.")
