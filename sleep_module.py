@@ -85,7 +85,7 @@ class SleepModule(WellnessModule):
         target_hours: float = 8.0,
         data_file: str = "vital_data.json",
     ) -> None:
-        super().__init__(module_name="Rest & Reset (SleepModule)", data_file=data_file)
+        super().__init__(module_name="Rest & Reset (SleepModule)", db_path=data_file)
         self.__target_bedtime: str = self._parse_time(target_bedtime).strftime("%H:%M")
         self.__screen_buffer_mins: int = self._validate_buffer(screen_buffer_mins)
         self.__target_hours: float = self._validate_positive_hours(target_hours, "Target hours")
