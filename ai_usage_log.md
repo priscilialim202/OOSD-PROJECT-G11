@@ -1,4 +1,14 @@
-# AI Usage Log - SleepModule (Priscilia Lim Jyi Rou, 112064)
+# AI Usage Log - YouthVital (TMN2223 Group 11)
+
+## Module 1: FoodModule (Muhammad Izzad Firdauz Wan Azhal Bin Abdullah, 111129)
+
+| # | Prompt used | Output used / modified | Justification and evidence |
+|---|---|---|---|
+| 1 | *"Provide a guide for designing FoodModule with OOP principles, meal recommender, energy crash predictor, and shared JSON persistence."* | **Used:** Class blueprint covering private attributes (`__meal_logs`, `__water_intake_ml`, `__nourishment_score`, `__crash_alerts`), `@singledispatchmethod` overloading for `log_meal()`, and tier-weighted scoring. **Modified:** Built custom student meal database (`<5 mins`, `10 mins`, `20 mins`), 3-hour post-sugar crash prediction, and CRUD methods (`modify_meal`, `delete_meal`). | Ensures `food_module.py` satisfies SRS functional requirements (`FR-1.1`–`FR-1.4`) and OOP rubric criteria for inheritance, encapsulation, and polymorphism. |
+| 2 | *"Audit food_module.py against root wellness_module.py, main.py, and vital_data.json, and regenerate the corrected code."* | **Used:** Interface fixes replacing `Core.initial.WellnessModuleAbstract` with `wellness_module.WellnessModule`, removing unsupported `daily_score` kwarg from `super().__init__`, assigning to `self._daily_score` with 0–100 clamping, and switching `_sync_to_json()` to `self.update_section("food", ...)`. **Modified:** Cleaned header attribution comment and verified standalone `db_path="vital_data.json"`. | Resolves `ImportError`, `TypeError`, and read-only `@property` `AttributeError` before merging `Module-1` into `main`, protecting other modules' JSON data. |
+| 3 | *"Write test cases and AI usage log for FoodModule with Nur Amirah Izzati Binti Amir Hamzah (102822) as peer tester."* | **Used:** Structured `test_cases.md` table (`TC-F01`–`TC-F05`) aligned with CLI menu options `1–6` and CRUD requirements. **Modified:** Updated tester attribution to Nur Amirah (102822) and aligned expected/actual results with the corrected `food_module.py` outputs. | Standardizes test documentation for peer verification and satisfies the TMN2223 cross-member testing rubric. |
+
+## Module 2: SleepModule (Priscilia Lim Jyi Rou, 112064)
 
 | # | Prompt used | Output used / modified | Justification and evidence |
 |---|---|---|---|
