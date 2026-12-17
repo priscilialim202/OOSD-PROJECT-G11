@@ -1,8 +1,7 @@
-# AI Usage Log - SleepModule (Priscilia Lim Jyi Rou, 112064)
+# AI Usage Log - ConnectionModule (Nur Amirah Izzati Binti Amir Hamzah, 102822)
 
 | # | Prompt used | Output used / modified | Justification and evidence |
 |---|---|---|---|
-| 1 | [paste your exact prompt] | [what you kept] / [what you changed] | [why; e.g. test TC-02 passed after change] |
-| 2 | | | |
-
-Tip: copy the same rows onto the report cover page and into the report's AI sections.
+| 1 | *"Provide a guide for designing ConnectionModule inheriting from WellnessModule with mood check-in, friend pinger, and low-pressure outing planner."* | **Used:** Class structure with private attributes (`__current_mood`, `__social_battery_level`, `__contacts_list`, `__social_score`), `MOOD_SCORES` mapping, and `plan_low_pressure_outing()` tiers. **Modified:** Added `@property` getters (returning copies of `__contacts_list`), `get_icebreakers()`, and strict input validation for mood, battery, and contact intervals. | Satisfies SRS functional requirements (`FR-4.1`–`FR-4.4`) and OOP rubric criteria for encapsulation, inheritance, and polymorphism. |
+| 2 | *"Standardize the header comment and review connection_module.py against root wellness_module.py and rubric requirements."* | **Used:** Standardized team header attribution (`Nur Amirah Izzati Binti Amir Hamzah (102822)`, tested by `Nik Nur Erlin Binti Mohammad Farhan (105393)`), indentation cleanup, and `delete_friend()` (Menu Option 8). **Modified:** Verified all JSON persistence routes exclusively through `self.update_section("connection", ...)`. | Ensures consistent file headers across all 4 modules and full CRUD rubric coverage before merging `Module-4` into `main`. |
+| 3 | *"Write test cases and AI usage log for ConnectionModule with Nik Nur Erlin Binti Mohammad Farhan (105393) as peer tester."* | **Used:** Standardized `test_cases.md` table (`TC-C01`–`TC-C05`) aligned with CLI menu options `1–8`. **Modified:** Assigned peer tester Nik Nur Erlin (105393) and aligned expected/actual outputs with the updated `connection_module.py`. | Completes cross-member peer-testing documentation required by the TMN2223 rubric. |
