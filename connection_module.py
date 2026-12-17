@@ -1,5 +1,15 @@
-
-# Class ConnectionModule Implemented by Nur Amirah Izzati Binti Amir Hamzah (102822)
+"""
+/**************************
+- YouthVital – The Holistic Youth Health & Balanced Lifestyle Optimizer
+- File          : connection_module.py
+- Class(es)     : ConnectionModule
+- Module        : Module 4 - Bond & Connect
+- Implemented by: Nur Amirah Izzati Binti Amir Hamzah (102822)
+- Tested by     : Nik Nur Erlin Binti Mohammad Farhan (105393)
+- AI usage      : Gemini / ChatGPT — Full log: ai_usage_log.md
+-                 Modified: Adapted to inherit from WellnessModule in wellness_module.py and use shared vital_data.json structure.
+ **************************/
+"""
 
 from datetime import date, datetime
 from wellness_module import WellnessModule
@@ -76,10 +86,10 @@ class ConnectionModule(WellnessModule):
             )
 
         if (
-    isinstance(battery_level, bool)
-    or not isinstance(battery_level, int)
-    or not 0 <= battery_level <= 100
-):
+            isinstance(battery_level, bool)
+            or not isinstance(battery_level, int)
+            or not 0 <= battery_level <= 100
+        ):
             raise ValueError("Social battery must be between 0 and 100.")
 
         self.__current_mood = mood
@@ -97,10 +107,10 @@ class ConnectionModule(WellnessModule):
             raise ValueError("Friend's name cannot be empty.")
 
         if (
-    isinstance(interval_days, bool)
-    or not isinstance(interval_days, int)
-    or interval_days <= 0
-):
+            isinstance(interval_days, bool)
+            or not isinstance(interval_days, int)
+            or interval_days <= 0
+        ):
             raise ValueError("Target interval must be a positive number.")
 
         person = person.strip()
@@ -124,6 +134,15 @@ class ConnectionModule(WellnessModule):
         for contact in self.__contacts_list:
             if contact["name"].lower() == person.strip().lower():
                 contact["last_contact"] = date.today().isoformat()
+                self.__sync_to_json()
+                return True
+
+        return False
+
+    def delete_friend(self, person):
+        for idx, contact in enumerate(self.__contacts_list):
+            if contact["name"].lower() == person.strip().lower():
+                self.__contacts_list.pop(idx)
                 self.__sync_to_json()
                 return True
 
@@ -211,6 +230,7 @@ class ConnectionModule(WellnessModule):
             print("5. Plan a Low-pressure Outing")
             print("6. View Icebreakers")
             print("7. View Friends")
+            print("8. Delete Friend")
             print("0. Return to Dashboard")
 
             choice = input("\nSelect option: ").strip()
@@ -276,11 +296,19 @@ class ConnectionModule(WellnessModule):
                             f"Last contact: {contact['last_contact']}"
                         )
 
+                elif choice == "8":
+                    name = input("Friend's name to delete: ").strip()
+
+                    if self.delete_friend(name):
+                        print("Friend deleted successfully.")
+                    else:
+                        print("Friend not found.")
+
                 elif choice == "0":
                     break
 
                 else:
-                    print("Invalid option. Please select 0-7.")
+                    print("Invalid option. Please select 0-8.")
 
             except (ValueError, TypeError) as error:
                 print("Error:", error)
