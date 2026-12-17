@@ -1,257 +1,596 @@
-# Class SleepModule Implemented by Priscilia Lim Jyi Rou (112064)
-# AI usage: see docs/ai_usage_log.md (comments marked "AI-assisted" show AI-drafted code)
-import random
-from datetime import datetime, timedelta, date
+# *************************************************************************
+# Class SleepModule
+# Implemented by Priscilia Lim Jyi Rou (112064)
+# Tested by Muhammad Izzad Firdauz Wan Azhal Bin Abdullah (111129)
+# Module 2: Rest & Reset (The Sleep Module)
+# Project: YouthVital - TMN2223 Group 11
+# AI usage: Antigravity / Gemini — Full log: ai_usage_log.md
+# *************************************************************************
+
+from datetime import date as dt_date, datetime, time as dt_time, timedelta
 from functools import singledispatchmethod
+import random
+from typing import Any, Optional, Union
 
 from wellness_module import WellnessModule
 
 
 class SleepModule(WellnessModule):
-    """Module 2 - Rest & Reset. Inherits WellnessModule."""
+    """
+    Module 2: Rest & Reset (SleepModule).
+    Inherits from WellnessModule and manages digital curfew tracking,
+    7-day sleep debt & quality scoring, 5-minute offline wind-down routines,
+    and shared vital_data.json persistence.
+    """
 
-    TARGET_HOURS = 8.0
-    WIND_DOWN_ROUTINES = {   # FR-2.3: categorised 5-minute offline routines
-        "Breathing": ["4-7-8 Breathing: inhale 4s, hold 7s, exhale 8s, repeat 4 times.",
-                      "Box Breathing: inhale 4s, hold 4s, exhale 4s, hold 4s, for 5 minutes."],
-        "Journaling": ["Brain-Dump Journaling: write down every thought still on your mind.",
-                       "Gratitude Journal: write 3 good things from today."],
-        "Stretching": ["Neck & Shoulder Release: slow neck rolls then shoulder shrugs.",
-                       "Seated forward fold and child's pose, 30 seconds each."],
+    DEFAULT_WIND_DOWN_ROUTINES = {
+        "Breathing": [
+            {
+                "name": "4-7-8 Box Breathing",
+                "instructions": (
+                    "Inhale through your nose for 4 seconds, hold for 7 seconds, "
+                    "and exhale slowly through your mouth for 8 seconds. Repeat for 5 minutes."
+                ),
+            },
+            {
+                "name": "Cyclic Physiological Sigh",
+                "instructions": (
+                    "Take two quick inhales through the nose followed by one long, "
+                    "slow exhale through the mouth. Continue calmly for 5 minutes."
+                ),
+            },
+        ],
+        "Journaling": [
+            {
+                "name": "Brain-Dump Journaling",
+                "instructions": (
+                    "Write down every lingering thought, worry, or task on paper "
+                    "so your mind can let go before sleep. Spend 5 minutes offline."
+                ),
+            },
+            {
+                "name": "Three Gratitude Anchors",
+                "instructions": (
+                    "List 3 small wins or calm moments from today on paper "
+                    "to shift away from late-night scrolling for 5 minutes."
+                ),
+            },
+        ],
+        "Stretching": [
+            {
+                "name": "Neck & Shoulder Release",
+                "instructions": (
+                    "Roll shoulders slowly backward 10 times, gently tilt ear to shoulder "
+                    "for 30 seconds each side, and breathe deeply for 5 minutes."
+                ),
+            },
+            {
+                "name": "Progressive Muscle Relaxation",
+                "instructions": (
+                    "Tense each muscle group from toes to shoulders for 5 seconds, "
+                    "then release completely for 10 seconds over 5 minutes."
+                ),
+            },
+        ],
     }
 
-    def __init__(self, user_id="student_01", db_path="vital_data.json"):
-        super().__init__("Rest & Reset", user_id, db_path)
-        self.__target_bedtime = "23:30"
-        self.__screen_buffer_mins = 45
-        self.__sleep_logs = []            # list of daily records
-        self.__cumulative_sleep_debt = 0.0
-        self.__load_saved_state()
+    def __init__(
+        self,
+        target_bedtime: Union[str, dt_time] = "23:30",
+        screen_buffer_mins: int = 45,
+        target_hours: float = 8.0,
+        data_file: str = "vital_data.json",
+    ) -> None:
+        super().__init__(module_name="Rest & Reset", db_path=data_file)
+        self.__target_bedtime: str = self._parse_time(target_bedtime).strftime("%H:%M")
+        self.__screen_buffer_mins: int = self._validate_buffer(screen_buffer_mins)
+        self.__target_hours: float = self._validate_positive_hours(target_hours, "Target hours")
+        self.__sleep_logs: list[dict[str, Any]] = []
+        self.__cumulative_sleep_debt: float = 0.0
+        self.__screen_free_compliant: Optional[bool] = None
+        self.__curfew_time: str = self._compute_curfew_str(
+            self.__target_bedtime, self.__screen_buffer_mins
+        )
+        self.__wind_down_routines: dict[str, list[dict[str, str]]] = {
+            category: list(items)
+            for category, items in self.DEFAULT_WIND_DOWN_ROUTINES.items()
+        }
+        self._load_from_json()
 
-    # ------------------------------------------------------------------
-    # Getters (encapsulation)
-    # ------------------------------------------------------------------
-    @property
-    def target_bedtime(self):
-        return self.__target_bedtime
-
-    @property
-    def screen_buffer_mins(self):
-        return self.__screen_buffer_mins
-
-    @property
-    def sleep_logs(self):
-        return list(self.__sleep_logs)    # copy so callers cannot edit internals
-
-    @property
-    def cumulative_sleep_debt(self):
-        return self.__cumulative_sleep_debt
-
-    # ------------------------------------------------------------------
-    # FR-2.1 Digital Curfew  (OVERLOAD #1: buffer_mins has a default)
-    # ------------------------------------------------------------------
-    def set_curfew(self, bedtime, buffer_mins=None):
-        """set_curfew("23:30") or set_curfew("23:30", 45). Returns curfew start "HH:MM"."""
-        try:
-            t = datetime.strptime(bedtime, "%H:%M")
-        except (ValueError, TypeError):
-            raise ValueError("Bedtime must be in 24-hour HH:MM format, e.g. 23:30")
-        if buffer_mins is None:
-            buffer_mins = self.__screen_buffer_mins
-        if not isinstance(buffer_mins, int) or not 0 <= buffer_mins <= 180:
-            raise ValueError("Buffer must be a whole number between 0 and 180 minutes")
-        self.__target_bedtime = bedtime
-        self.__screen_buffer_mins = buffer_mins
-        curfew = (t - timedelta(minutes=buffer_mins)).strftime("%H:%M")
-        self.__sync()
-        return curfew
-
-    def get_curfew(self):
-        t = datetime.strptime(self.__target_bedtime, "%H:%M")
-        return (t - timedelta(minutes=self.__screen_buffer_mins)).strftime("%H:%M")
-
-    # ------------------------------------------------------------------
-    # FR-2.2 Log sleep  (OVERLOAD #2: dict  /  hours [, quality, screen_free])
-    # ------------------------------------------------------------------
+    # --- Polymorphism (Overloading via @singledispatchmethod) ---
     @singledispatchmethod
-    def log_sleep_session(self, data, *args, **kwargs):
-        raise TypeError("log_sleep_session expects a dict or hours (int/float)")
+    def _parse_time(self, value: Any) -> dt_time:
+        """Parse a bedtime/wake-time input from either str ('HH:MM') or datetime.time."""
+        raise TypeError(f"Unsupported time type: {type(value).__name__}. Use 'HH:MM' or datetime.time.")
 
-    @log_sleep_session.register(dict)
-    def _(self, data):
-        return self.__add_record(data["hours_slept"], data["sleep_quality"],
-                                 data.get("screen_free_compliant", False),
-                                 data.get("date"))
+    @_parse_time.register
+    def _(self, value: str) -> dt_time:
+        cleaned = value.strip()
+        try:
+            return datetime.strptime(cleaned, "%H:%M").time()
+        except ValueError as exc:
+            raise ValueError(f"Invalid time format '{value}'. Expected 'HH:MM' (24-hour).") from exc
 
-    @log_sleep_session.register(float)
-    @log_sleep_session.register(int)
-    def _(self, hours, quality=3, screen_free=False):
-        return self.__add_record(hours, quality, screen_free)
+    @_parse_time.register
+    def _(self, value: dt_time) -> dt_time:
+        return value.replace(second=0, microsecond=0)
 
-    def __add_record(self, hours, quality, screen_free, log_date=None):
-        self.__validate(hours, quality)
-        record = {"date": log_date or date.today().isoformat(),
-                  "hours_slept": float(hours),
-                  "sleep_quality": int(quality),
-                  "screen_free_compliant": bool(screen_free)}
-        self.__sleep_logs.append(record)
-        self.__sync()
-        return record
+    # --- Validation & Internal Helpers ---
+    @staticmethod
+    def _validate_buffer(minutes: int) -> int:
+        if not isinstance(minutes, int) or isinstance(minutes, bool) or minutes < 0 or minutes > 360:
+            raise ValueError("Screen buffer minutes must be an integer between 0 and 360.")
+        return minutes
 
     @staticmethod
-    def __validate(hours, quality):
-        if not isinstance(hours, (int, float)) or not 0 <= hours <= 24:
-            raise ValueError("Hours slept must be between 0 and 24")
-        if not isinstance(quality, int) or not 1 <= quality <= 5:
-            raise ValueError("Sleep quality must be a whole number from 1 to 5")
+    def _validate_positive_hours(hours: float, label: str = "Hours") -> float:
+        if isinstance(hours, bool) or not isinstance(hours, (int, float)):
+            raise ValueError(f"{label} must be a numeric value.")
+        value = float(hours)
+        if value <= 0 or value > 24:
+            raise ValueError(f"{label} must be greater than 0 and at most 24.")
+        return round(value, 2)
 
-    # ------------------------------------------------------------------
-    # Update / Delete (CRUD)
-    # ------------------------------------------------------------------
-    def update_sleep_record(self, index, hours=None, quality=None, screen_free=None):
-        """Modify record number `index` (1-based). Only given fields change."""
-        rec = self.__get_record(index)
-        new_hours = rec["hours_slept"] if hours is None else hours
-        new_quality = rec["sleep_quality"] if quality is None else quality
-        self.__validate(new_hours, new_quality)
-        rec["hours_slept"] = float(new_hours)
-        rec["sleep_quality"] = int(new_quality)
-        if screen_free is not None:
-            rec["screen_free_compliant"] = bool(screen_free)
-        self.__sync()
-        return rec
+    @staticmethod
+    def _validate_quality(quality: int) -> int:
+        if isinstance(quality, bool) or not isinstance(quality, int) or quality < 1 or quality > 5:
+            raise ValueError("Sleep quality must be an integer between 1 and 5.")
+        return quality
 
-    def delete_sleep_record(self, index):
-        rec = self.__get_record(index)
-        self.__sleep_logs.remove(rec)
-        self.__sync()
-        return rec
+    def _compute_curfew_str(self, target_bedtime_str: str, buffer_mins: int) -> str:
+        parsed_time = self._parse_time(target_bedtime_str)
+        base_dt = datetime.combine(dt_date.today(), parsed_time)
+        curfew_dt = base_dt - timedelta(minutes=buffer_mins)
+        return curfew_dt.strftime("%H:%M")
 
-    def __get_record(self, index):
-        if not isinstance(index, int) or not 1 <= index <= len(self.__sleep_logs):
-            raise IndexError("No sleep record with that number")
-        return self.__sleep_logs[index - 1]
+    def _recalculate_cumulative_debt(self) -> float:
+        """Sum daily sleep debt across the most recent 7 logged entries."""
+        recent_logs = self.__sleep_logs[-7:]
+        total_debt = sum(float(entry.get("daily_debt", 0.0)) for entry in recent_logs)
+        self.__cumulative_sleep_debt = round(total_debt, 2)
+        return self.__cumulative_sleep_debt
 
-    # ------------------------------------------------------------------
-    # Sleep debt: Daily Debt = Target - Actual, summed over last 7 entries
-    # (surplus sleep on a day counts as 0, it does not cancel earlier debt)
-    # ------------------------------------------------------------------
-    def calculate_sleep_debt(self):
-        last7 = self.__sleep_logs[-7:]
-        return round(sum(max(0.0, self.TARGET_HOURS - r["hours_slept"]) for r in last7), 2)
+    def _load_from_json(self) -> None:
+        """Restore saved sleep state from vital_data.json if present."""
+        data = self.load_data()
+        sleep_section = data.get("sleep")
+        if not isinstance(sleep_section, dict):
+            return
 
-    # ------------------------------------------------------------------
-    # OVERRIDE #1: 0-100 score from hours (60%) and quality (40%)
-    # ------------------------------------------------------------------
-    def calculate_score(self):
-        if not self.__sleep_logs:
-            self._daily_score = 0
-            return 0
-        latest = self.__sleep_logs[-1]
-        hours_part = min(latest["hours_slept"] / self.TARGET_HOURS, 1.0) * 60
-        quality_part = (latest["sleep_quality"] - 1) / 4 * 40
-        self._daily_score = round(hours_part + quality_part)
-        return self._daily_score
+        if "target_bedtime" in sleep_section:
+            try:
+                self.__target_bedtime = self._parse_time(sleep_section["target_bedtime"]).strftime("%H:%M")
+            except (TypeError, ValueError):
+                pass
+        if "screen_buffer_mins" in sleep_section:
+            try:
+                self.__screen_buffer_mins = self._validate_buffer(int(sleep_section["screen_buffer_mins"]))
+            except (TypeError, ValueError):
+                pass
+        if "target_hours" in sleep_section:
+            try:
+                self.__target_hours = self._validate_positive_hours(
+                    float(sleep_section["target_hours"]), "Target hours"
+                )
+            except (TypeError, ValueError):
+                pass
 
-    # ------------------------------------------------------------------
-    # FR-2.3 Wind-Down Coach  (OVERLOAD #3: optional category)
-    # ------------------------------------------------------------------
-    def generate_wind_down(self, category=None):
-        if category is None:
-            category = random.choice(list(self.WIND_DOWN_ROUTINES))
-        if category not in self.WIND_DOWN_ROUTINES:
-            raise ValueError("Category must be one of: " + ", ".join(self.WIND_DOWN_ROUTINES))
-        return f"[{category}] (5 min, offline) {random.choice(self.WIND_DOWN_ROUTINES[category])}"
+        self.__curfew_time = self._compute_curfew_str(
+            self.__target_bedtime, self.__screen_buffer_mins
+        )
+        if isinstance(sleep_section.get("screen_free_compliant"), bool):
+            self.__screen_free_compliant = sleep_section["screen_free_compliant"]
 
-    # ------------------------------------------------------------------
-    # FR-2.4 JSON output  (Modules 3 and 4 read sleep_quality / hours_slept)
-    # ------------------------------------------------------------------
-    def __sync(self):
-        self.__cumulative_sleep_debt = self.calculate_sleep_debt()
-        score = self.calculate_score()
-        latest = self.__sleep_logs[-1] if self.__sleep_logs else None
-        self.update_section("sleep", {
-            "sleep_quality": latest["sleep_quality"] if latest else 0,
-            "hours_slept": latest["hours_slept"] if latest else 0.0,
-            "sleep_debt": self.__cumulative_sleep_debt,
-            "sleep_score": score,
-            "target_bedtime": self.__target_bedtime,
-            "screen_buffer_mins": self.__screen_buffer_mins,
-            "sleep_logs": self.__sleep_logs,
-        })
+        logs = sleep_section.get("sleep_logs")
+        if isinstance(logs, list):
+            self.__sleep_logs = [dict(item) for item in logs if isinstance(item, dict)]
 
-    def __load_saved_state(self):
-        saved = self.load_data()["sleep"]
-        self.__target_bedtime = saved.get("target_bedtime", self.__target_bedtime)
-        self.__screen_buffer_mins = saved.get("screen_buffer_mins", self.__screen_buffer_mins)
-        self.__sleep_logs = saved.get("sleep_logs", [])
-        self.__cumulative_sleep_debt = self.calculate_sleep_debt()
+        self._recalculate_cumulative_debt()
         self.calculate_score()
 
-    # ------------------------------------------------------------------
-    # OVERRIDE #2: console menu
-    # ------------------------------------------------------------------
-    def display_menu(self):
-        actions = {"1": self.__ui_set_curfew, "2": self.__ui_log, "3": self.__ui_view,
-                   "4": self.__ui_update, "5": self.__ui_delete, "6": self.__ui_wind_down}
+    def _sync_to_json(self) -> None:
+        """Write sleep metrics to vital_data.json without overwriting other modules."""
+        latest_log = self.__sleep_logs[-1] if self.__sleep_logs else None
+        latest_quality = latest_log["sleep_quality"] if latest_log else 0
+        latest_hours = latest_log["hours_slept"] if latest_log else 0.0
+
+        self.update_section(
+            "sleep",
+            {
+                "target_bedtime": self.__target_bedtime,
+                "screen_buffer_mins": self.__screen_buffer_mins,
+                "curfew_start": self.__curfew_time,
+                "screen_free_compliant": self.__screen_free_compliant,
+                "target_hours": self.__target_hours,
+                "sleep_debt": self.__cumulative_sleep_debt,
+                "sleep_score": self._daily_score,
+                "sleep_quality": latest_quality,
+                "hours_slept": latest_hours,
+                "sleep_logs": list(self.__sleep_logs),
+            },
+        )
+
+    # --- Encapsulation: Public Getters & Setters ---
+    def get_target_bedtime(self) -> str:
+        return self.__target_bedtime
+
+    def get_screen_buffer_mins(self) -> int:
+        return self.__screen_buffer_mins
+
+    def get_curfew_time(self) -> str:
+        return self.__curfew_time
+
+    def is_screen_free_compliant(self) -> Optional[bool]:
+        return self.__screen_free_compliant
+
+    def get_target_hours(self) -> float:
+        return self.__target_hours
+
+    def set_target_hours(self, target_hours: float) -> None:
+        self.__target_hours = self._validate_positive_hours(target_hours, "Target hours")
+        self._sync_to_json()
+
+    def get_sleep_logs(self) -> list[dict[str, Any]]:
+        """Return a copy of sleep log records to preserve encapsulation."""
+        return [dict(entry) for entry in self.__sleep_logs]
+
+    def get_cumulative_sleep_debt(self) -> float:
+        return self.__cumulative_sleep_debt
+
+    # --- Core Module Methods ---
+    def set_curfew(
+        self,
+        target_bedtime: Union[str, dt_time],
+        screen_buffer_mins: int = 45,
+        screen_free_compliant: Optional[bool] = None,
+    ) -> dict[str, Any]:
+        """
+        FR-2.1 (Digital Curfew):
+        Accepts target bedtime (str 'HH:MM' or datetime.time) and buffer minutes
+        (overloaded via flexible parameters & time dispatch), calculates curfew
+        start time, and records optional screen_free_compliant check-in.
+        """
+        parsed_time = self._parse_time(target_bedtime)
+        validated_buffer = self._validate_buffer(screen_buffer_mins)
+
+        self.__target_bedtime = parsed_time.strftime("%H:%M")
+        self.__screen_buffer_mins = validated_buffer
+        self.__curfew_time = self._compute_curfew_str(
+            self.__target_bedtime, self.__screen_buffer_mins
+        )
+        if screen_free_compliant is not None:
+            if not isinstance(screen_free_compliant, bool):
+                raise ValueError("screen_free_compliant must be a boolean.")
+            self.__screen_free_compliant = screen_free_compliant
+
+        self._sync_to_json()
+        return {
+            "target_bedtime": self.__target_bedtime,
+            "screen_buffer_mins": self.__screen_buffer_mins,
+            "curfew_start": self.__curfew_time,
+            "screen_free_compliant": self.__screen_free_compliant,
+        }
+
+    def log_sleep_session(
+        self,
+        hours_slept: Optional[float] = None,
+        sleep_quality: int = 3,
+        target_hours: Optional[float] = None,
+        screen_free_compliant: bool = True,
+        bedtime: Optional[Union[str, dt_time]] = None,
+        wake_time: Optional[Union[str, dt_time]] = None,
+        date: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """
+        FR-2.2 & FR-2.4 (Sleep Debt, Quality & JSON Output):
+        Overloaded signature supporting either direct hours_slept OR bedtime + wake_time.
+        Computes Daily Debt = max(0, Target Hours - Actual Hours Slept), updates 7-day
+        cumulative sleep debt, recalculates 0-100 score, and saves to vital_data.json.
+        """
+        if hours_slept is None:
+            if bedtime is None or wake_time is None:
+                raise ValueError("Provide either hours_slept or both bedtime and wake_time.")
+            bed_t = self._parse_time(bedtime)
+            wake_t = self._parse_time(wake_time)
+            bed_dt = datetime.combine(dt_date.today(), bed_t)
+            wake_dt = datetime.combine(dt_date.today(), wake_t)
+            if wake_dt <= bed_dt:
+                wake_dt += timedelta(days=1)
+            computed_hours = (wake_dt - bed_dt).total_seconds() / 3600.0
+            actual_hours = self._validate_positive_hours(computed_hours, "Hours slept")
+        else:
+            actual_hours = self._validate_positive_hours(hours_slept, "Hours slept")
+
+        validated_quality = self._validate_quality(sleep_quality)
+        effective_target = (
+            self._validate_positive_hours(target_hours, "Target hours")
+            if target_hours is not None
+            else self.__target_hours
+        )
+        if not isinstance(screen_free_compliant, bool):
+            raise ValueError("screen_free_compliant must be a boolean.")
+
+        daily_debt = round(max(0.0, effective_target - actual_hours), 2)
+        entry_date = date.strip() if isinstance(date, str) and date.strip() else dt_date.today().isoformat()
+
+        record = {
+            "date": entry_date,
+            "hours_slept": actual_hours,
+            "target_hours": effective_target,
+            "sleep_quality": validated_quality,
+            "daily_debt": daily_debt,
+            "screen_free_compliant": screen_free_compliant,
+        }
+        self.__sleep_logs.append(record)
+        self.__screen_free_compliant = screen_free_compliant
+        self._recalculate_cumulative_debt()
+        self.calculate_score()
+        self._sync_to_json()
+        return dict(record)
+
+    def calculate_score(
+        self,
+        sleep_quality: Optional[int] = None,
+        hours_slept: Optional[float] = None,
+        target_hours: Optional[float] = None,
+    ) -> float:
+        """
+        Overrides WellnessModule.calculate_score() and supports optional parameters.
+        Converts sleep quality (1-5) and hours slept into a 0-100 dashboard score:
+          Score = (sleep_quality / 5) * 50 + min(1.0, hours_slept / target_hours) * 50
+        """
+        if sleep_quality is None and hours_slept is None:
+            if not self.__sleep_logs:
+                self._daily_score = 0.0
+                return 0.0
+            latest = self.__sleep_logs[-1]
+            quality_val = int(latest["sleep_quality"])
+            hours_val = float(latest["hours_slept"])
+            target_val = float(latest.get("target_hours", self.__target_hours))
+        else:
+            if sleep_quality is None or hours_slept is None:
+                raise ValueError("Both sleep_quality and hours_slept must be provided together.")
+            quality_val = self._validate_quality(sleep_quality)
+            hours_val = self._validate_positive_hours(hours_slept, "Hours slept")
+            target_val = (
+                self._validate_positive_hours(target_hours, "Target hours")
+                if target_hours is not None
+                else self.__target_hours
+            )
+
+        quality_component = (quality_val / 5.0) * 50.0
+        duration_component = min(1.0, hours_val / target_val) * 50.0
+        score = round(quality_component + duration_component, 2)
+        self._daily_score = score
+        return self._daily_score
+
+    def generate_wind_down(self, category: Optional[str] = None) -> dict[str, Any]:
+        """
+        FR-2.3 (Wind-Down Coach):
+        Overloaded signature: randomly picks a 5-minute offline routine across all
+        categories when category is None, or from the requested category when specified.
+        """
+        if category is None:
+            chosen_category = random.choice(list(self.__wind_down_routines.keys()))
+        else:
+            matched = next(
+                (key for key in self.__wind_down_routines if key.lower() == category.strip().lower()),
+                None,
+            )
+            if matched is None:
+                valid = ", ".join(self.__wind_down_routines.keys())
+                raise ValueError(f"Unknown wind-down category '{category}'. Choose from: {valid}.")
+            chosen_category = matched
+
+        selected = random.choice(self.__wind_down_routines[chosen_category])
+        return {
+            "category": chosen_category,
+            "routine": selected["name"],
+            "duration_mins": 5,
+            "instructions": selected["instructions"],
+            "prompt": f"[5-Min {chosen_category}] {selected['name']}: {selected['instructions']}",
+        }
+
+    def update_sleep_record(
+        self,
+        record_index: int,
+        action: str = "modify",
+        hours_slept: Optional[float] = None,
+        sleep_quality: Optional[int] = None,
+        target_hours: Optional[float] = None,
+        screen_free_compliant: Optional[bool] = None,
+    ) -> Optional[dict[str, Any]]:
+        """
+        Supports core modify and delete operations on __sleep_logs by 0-based index.
+        Recalculates daily debt, 7-day cumulative sleep debt, dashboard score, and
+        syncs updated data to vital_data.json.
+        """
+        if not isinstance(record_index, int) or isinstance(record_index, bool):
+            raise ValueError("Record index must be an integer.")
+        if record_index < 0 or record_index >= len(self.__sleep_logs):
+            raise IndexError(f"Sleep record index {record_index} out of range.")
+
+        normalized_action = action.strip().lower()
+        if normalized_action == "delete":
+            removed = self.__sleep_logs.pop(record_index)
+            self._recalculate_cumulative_debt()
+            self.calculate_score()
+            self._sync_to_json()
+            return dict(removed)
+
+        if normalized_action != "modify":
+            raise ValueError("Action must be 'modify' or 'delete'.")
+
+        record = self.__sleep_logs[record_index]
+        if hours_slept is not None:
+            record["hours_slept"] = self._validate_positive_hours(hours_slept, "Hours slept")
+        if sleep_quality is not None:
+            record["sleep_quality"] = self._validate_quality(sleep_quality)
+        if target_hours is not None:
+            record["target_hours"] = self._validate_positive_hours(target_hours, "Target hours")
+        if screen_free_compliant is not None:
+            if not isinstance(screen_free_compliant, bool):
+                raise ValueError("screen_free_compliant must be a boolean.")
+            record["screen_free_compliant"] = screen_free_compliant
+
+        record["daily_debt"] = round(
+            max(0.0, float(record["target_hours"]) - float(record["hours_slept"])), 2
+        )
+        self._recalculate_cumulative_debt()
+        self.calculate_score()
+        self._sync_to_json()
+        return dict(record)
+
+    def delete_sleep_record(self, record_index: int) -> dict[str, Any]:
+        """Convenience method to delete an erroneous sleep log entry by 0-based index."""
+        deleted = self.update_sleep_record(record_index, action="delete")
+        assert deleted is not None
+        return deleted
+
+    # --- Polymorphism (Overriding Base Abstract Methods) ---
+    def get_summary(self) -> str:
+        """Return formatted SleepModule summary metrics."""
+        compliance_text = (
+            "Compliant"
+            if self.__screen_free_compliant is True
+            else "Non-Compliant"
+            if self.__screen_free_compliant is False
+            else "Not Checked In"
+        )
+        latest = self.__sleep_logs[-1] if self.__sleep_logs else None
+        latest_text = (
+            f"{latest['hours_slept']} hrs (Quality {latest['sleep_quality']}/5, Date {latest['date']})"
+            if latest
+            else "No sleep logs yet"
+        )
+        return (
+            f"--- {self.module_name} ---\n"
+            f"Target Bedtime       : {self.__target_bedtime} (Buffer: {self.__screen_buffer_mins} mins)\n"
+            f"Digital Curfew Start : {self.__curfew_time} | Check-In: {compliance_text}\n"
+            f"Latest Sleep Entry   : {latest_text}\n"
+            f"7-Day Sleep Debt     : {self.__cumulative_sleep_debt} hrs\n"
+            f"Sleep Score (0-100)  : {self._daily_score}"
+        )
+
+    def display_menu(self) -> None:
+        """Overrides WellnessModule.display_menu() with modular CLI UI for SleepModule."""
         while True:
-            print("\n=== REST & RESET (Sleep Module) ===")
-            print("1. Set bedtime & digital curfew")
-            print("2. Log sleep session")
-            print("3. View sleep logs, debt & score")
-            print("4. Modify a sleep log")
-            print("5. Delete a sleep log")
-            print("6. Wind-down coach")
-            print("0. Back to dashboard")
-            choice = input("Select: ").strip()
-            if choice == "0":
-                return
-            action = actions.get(choice)
-            if action is None:
-                print("Invalid option.")
-                continue
+            print("\n========================================")
+            print("  MODULE 2: REST & RESET (SLEEP MODULE)")
+            print("========================================")
+            print("1. Set Digital Curfew (set_curfew)")
+            print("2. Log Sleep Session (log_sleep_session)")
+            print("3. Wind-Down Coach (generate_wind_down)")
+            print("4. Update / Delete Sleep Record (update_sleep_record)")
+            print("5. View Sleep Logs & 7-Day Debt")
+            print("6. View Sleep Summary & Score (calculate_score)")
+            print("0. Return to Main Dashboard")
+
+            choice = input("Enter command [0-6]: ").strip()
             try:
-                action()
+                if choice == "1":
+                    bedtime = input("Target bedtime (HH:MM, e.g. 23:30): ").strip()
+                    buffer_raw = input("Screen-free buffer minutes [default 45]: ").strip()
+                    buffer_mins = int(buffer_raw) if buffer_raw else 45
+                    checkin = input("Screen-free compliant before curfew? (y/n/skip): ").strip().lower()
+                    compliant = True if checkin == "y" else False if checkin == "n" else None
+                    result = self.set_curfew(bedtime, buffer_mins, compliant)
+                    print(
+                        f"\n[Curfew Saved] Target: {result['target_bedtime']} | "
+                        f"Curfew Starts: {result['curfew_start']} | "
+                        f"Compliant: {result['screen_free_compliant']}"
+                    )
+
+                elif choice == "2":
+                    mode = input("Log by (1) Hours slept or (2) Bedtime & Wake-up time? [1/2]: ").strip()
+                    quality = int(input("Sleep quality (1-5): ").strip())
+                    target_raw = input(f"Target sleep hours [default {self.__target_hours}]: ").strip()
+                    target_hrs = float(target_raw) if target_raw else self.__target_hours
+                    compliant_raw = input("Screen-free compliant last night? (y/n) [default y]: ").strip().lower()
+                    compliant = compliant_raw != "n"
+
+                    if mode == "2":
+                        bed = input("Actual bedtime (HH:MM): ").strip()
+                        wake = input("Wake-up time (HH:MM): ").strip()
+                        entry = self.log_sleep_session(
+                            sleep_quality=quality,
+                            target_hours=target_hrs,
+                            screen_free_compliant=compliant,
+                            bedtime=bed,
+                            wake_time=wake,
+                        )
+                    else:
+                        hours = float(input("Hours slept (e.g. 7.5): ").strip())
+                        entry = self.log_sleep_session(
+                            hours_slept=hours,
+                            sleep_quality=quality,
+                            target_hours=target_hrs,
+                            screen_free_compliant=compliant,
+                        )
+                    print(
+                        f"\n[Logged] {entry['hours_slept']} hrs | Quality: {entry['sleep_quality']}/5 | "
+                        f"Daily Debt: {entry['daily_debt']} hrs | 7-Day Debt: {self.__cumulative_sleep_debt} hrs | "
+                        f"Score: {self._daily_score}/100"
+                    )
+
+                elif choice == "3":
+                    cat = input("Category (Breathing/Journaling/Stretching or Enter for random): ").strip()
+                    routine = self.generate_wind_down(cat if cat else None)
+                    print(f"\n[Wind-Down Coach]\n{routine['prompt']}")
+
+                elif choice == "4":
+                    if not self.__sleep_logs:
+                        print("\nNo sleep records found.")
+                        continue
+                    self._print_logs()
+                    idx = int(input("Enter record number to edit/delete: ").strip()) - 1
+                    action = input("Action ('modify' or 'delete'): ").strip().lower()
+                    if action == "delete":
+                        removed = self.delete_sleep_record(idx)
+                        print(
+                            f"\n[Deleted] Removed record ({removed['date']}, {removed['hours_slept']} hrs). "
+                            f"New 7-Day Debt: {self.__cumulative_sleep_debt} hrs | Score: {self._daily_score}/100"
+                        )
+                    elif action == "modify":
+                        hrs_raw = input("New hours slept (Enter to keep): ").strip()
+                        qual_raw = input("New sleep quality 1-5 (Enter to keep): ").strip()
+                        updated = self.update_sleep_record(
+                            idx,
+                            action="modify",
+                            hours_slept=float(hrs_raw) if hrs_raw else None,
+                            sleep_quality=int(qual_raw) if qual_raw else None,
+                        )
+                        print(
+                            f"\n[Updated] {updated['hours_slept']} hrs | Quality: {updated['sleep_quality']}/5 | "
+                            f"7-Day Debt: {self.__cumulative_sleep_debt} hrs | Score: {self._daily_score}/100"
+                        )
+                    else:
+                        print("\nInvalid action. Enter 'modify' or 'delete'.")
+
+                elif choice == "5":
+                    self._print_logs()
+                    print(f"7-Day Cumulative Sleep Debt: {self.__cumulative_sleep_debt} hrs")
+
+                elif choice == "6":
+                    self.calculate_score()
+                    print(f"\n{self.get_summary()}")
+
+                elif choice == "0":
+                    break
+
+                else:
+                    print("\nInvalid command. Please choose 0-6.")
             except (ValueError, IndexError, TypeError) as err:
-                print(f"Error: {err}")
+                print(f"\n[Error] {err}")
 
-    # ----- UI helpers -----
-    def __ui_set_curfew(self):
-        bedtime = input("Target bedtime (HH:MM, e.g. 23:30): ").strip()
-        buf = input(f"Screen-free buffer in mins [{self.__screen_buffer_mins}]: ").strip()
-        curfew = self.set_curfew(bedtime, int(buf)) if buf else self.set_curfew(bedtime)
-        print(f"Curfew start: {curfew}. Put screens away from then until bedtime ({bedtime}).")
-
-    def __ui_log(self):
-        hours = float(input("Hours slept: "))
-        quality = int(input("Sleep quality (1-5): "))
-        screen = input("Screen-free before bed? (y/n): ").strip().lower() == "y"
-        self.log_sleep_session(hours, quality, screen)
-        print(f"Logged. Cumulative 7-day sleep debt: {self.__cumulative_sleep_debt} h")
-
-    def __ui_view(self):
+    def _print_logs(self) -> None:
+        print("\n--- Sleep Logs ---")
         if not self.__sleep_logs:
-            print("No sleep logs yet.")
-        for i, r in enumerate(self.__sleep_logs, 1):
-            print(f"{i}. {r['date']} | {r['hours_slept']} h | quality {r['sleep_quality']} | "
-                  f"screen-free: {'Yes' if r['screen_free_compliant'] else 'No'}")
-        print(f"Bedtime {self.__target_bedtime}, curfew {self.get_curfew()}")
-        print(f"7-day sleep debt: {self.__cumulative_sleep_debt} h | Sleep score: {self._daily_score}/100")
-
-    def __ui_update(self):
-        self.__ui_view()
-        idx = int(input("Record number to modify: "))
-        h = input("New hours (blank = keep): ").strip()
-        q = input("New quality 1-5 (blank = keep): ").strip()
-        self.update_sleep_record(idx, float(h) if h else None, int(q) if q else None)
-        print("Record updated.")
-
-    def __ui_delete(self):
-        self.__ui_view()
-        idx = int(input("Record number to delete: "))
-        self.delete_sleep_record(idx)
-        print(f"Deleted. 7-day sleep debt now {self.__cumulative_sleep_debt} h")
-
-    def __ui_wind_down(self):
-        cat = input("Category (Breathing/Journaling/Stretching, blank = random): ").strip().title()
-        print(self.generate_wind_down(cat or None))
+            print("(No entries recorded)")
+            return
+        for i, entry in enumerate(self.__sleep_logs, start=1):
+            print(
+                f"{i}. Date: {entry['date']} | Slept: {entry['hours_slept']}h / {entry['target_hours']}h | "
+                f"Quality: {entry['sleep_quality']}/5 | Debt: {entry['daily_debt']}h | "
+                f"Screen-Free: {entry['screen_free_compliant']}"
+            )
